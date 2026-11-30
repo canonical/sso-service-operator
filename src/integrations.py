@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote, urlparse
 
+from charmlibs.interfaces.certificate_transfer import CertificateTransferRequires
 from charmlibs.interfaces.istio_ingress_route import (
     BackendRef,
     HTTPPathMatch,
@@ -25,9 +26,6 @@ from charmlibs.interfaces.istio_ingress_route import (
     URLRewriteSpec,
 )
 from charmlibs.interfaces.oauth import ClientConfig, OAuthRequirer
-from charms.certificate_transfer_interface.v1.certificate_transfer import (
-    CertificateTransferRequires,
-)
 from charms.data_platform_libs.v0.data_interfaces import DatabaseRequires
 from charms.hydra.v0.hydra_endpoints import (
     HydraEndpointsRelationError,
@@ -43,7 +41,7 @@ from charms.kratos_external_idp_integrator.v1.kratos_external_provider import (
 )
 from charms.tempo_coordinator_k8s.v0.tracing import TracingEndpointRequirer
 from charms.tenant_service.v0.tenant_service_info import TenantServiceInfoRequirer
-from ops.model import Model, Unit
+from ops.model import Model
 from pydantic import AnyHttpUrl
 from sso_service_info import SSOServiceInfoProvider
 
@@ -613,34 +611,25 @@ class TLSCertificates:
 
     @classmethod
     def load(cls, requirer: CertificateTransferRequires) -> "TLSCertificates":
-        """Fetch the CA certificates from all receive-ca-cert integrations.
+        """Fetch the CA certificates from all receive-ca-cert integrations."""
+        ca_certs = requirer.get_all_certificates()
 
-        The library takes a unit out of the units of a relation when it reads the older form,
-        unit data, and it reads before the charm does: the data is read here, and the units
-        are those that have data.
-        """
-        ca_certs: set[str] = set()
+        # The older form, unit data: the library reads JSON only, and one unit. A provider
+        # that writes version 1 may leave it behind.
         for integration in requirer.charm.model.relations[CERTIFICATE_TRANSFER_INTEGRATION_NAME]:
-            if not (integration.active and integration.app):
+            if not integration.active or integration.data[integration.app].get("version") == "1":
                 continue
-            ca_certs.update(_certificates(integration.data[integration.app].get("certificates")))
-            for unit in integration.data:
-                if isinstance(unit, Unit) and unit.app == integration.app:
-                    ca_certs.update(_certificates(integration.data[unit].get("ca")))
-                    ca_certs.update(_certificates(integration.data[unit].get("chain")))
+            ca_certs.update(
+                _pem(integration.data[unit].get("ca", "")) for unit in integration.units
+            )
 
-        ca_bundle = "\n".join(sorted(ca_certs))
-
-        return cls(ca_bundle=ca_bundle)
+        return cls(ca_bundle="\n".join(sorted(ca_certs - {""})))
 
 
-def _certificates(value: str | None) -> list[str]:
-    """Read a field of the certificate_transfer interface: JSON, or a PEM text as it is."""
-    if not value:
-        return []
+def _pem(value: str) -> str:
+    """Read a certificate of the unit data: JSON from newer providers, PEM text from older ones."""
     try:
-        decoded = json.loads(value)
+        certificate = json.loads(value)
     except ValueError:
-        decoded = value
-    certificates = decoded if isinstance(decoded, list) else [decoded]
-    return [certificate for certificate in certificates if certificate]
+        return value
+    return certificate if isinstance(certificate, str) else ""

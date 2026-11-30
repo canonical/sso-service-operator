@@ -9,11 +9,9 @@ import subprocess
 from functools import cached_property
 
 import ops
+from charmlibs.interfaces.certificate_transfer import CertificateTransferRequires
 from charmlibs.interfaces.istio_ingress_route import IstioIngressRouteRequirer
 from charmlibs.interfaces.oauth import ClientConfigError, OAuthRequirer
-from charms.certificate_transfer_interface.v1.certificate_transfer import (
-    CertificateTransferRequires,
-)
 from charms.data_platform_libs.v0.data_interfaces import DatabaseRequires
 from charms.grafana_k8s.v0.grafana_dashboard import GrafanaDashboardProvider
 from charms.hydra.v0.hydra_endpoints import HydraEndpointsRequirer
@@ -294,13 +292,13 @@ class SSOServiceOperatorCharm(ops.CharmBase):
             self._on_holistic_handler,
         )
 
-        # Certificate transfer relation
+        # Certificate transfer relation: the library's events miss a change of plain PEM text
         self.framework.observe(
-            self.certificate_transfer_requirer.on.certificate_set_updated,
+            self.on[CERTIFICATE_TRANSFER_INTEGRATION_NAME].relation_changed,
             self._on_holistic_handler,
         )
         self.framework.observe(
-            self.certificate_transfer_requirer.on.certificates_removed,
+            self.on[CERTIFICATE_TRANSFER_INTEGRATION_NAME].relation_broken,
             self._on_holistic_handler,
         )
 

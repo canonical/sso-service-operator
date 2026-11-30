@@ -3,6 +3,7 @@
 
 import json
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -866,7 +867,6 @@ class TestCABundle:
         "ca, chain",
         [
             pytest.param(json.dumps(CA), json.dumps([CA]), id="JSON"),
-            pytest.param(json.dumps(CA), json.dumps(None), id="JSON without a chain"),
             pytest.param(CA, json.dumps([CA]), id="PEM text"),
         ],
     )
@@ -882,7 +882,7 @@ class TestCABundle:
         chain: str,
         units: int,
     ) -> None:
-        """The library reads first in this hook, and takes a unit out of the relation's units."""
+        """The library reads first in this hook."""
         charm_copy.write_text(self.CA)
         plan = mocker.patch("charm.PebbleService.plan")
         data = {"ca": ca, "certificate": ca, "chain": chain}
@@ -900,6 +900,66 @@ class TestCABundle:
 
         assert charm_copy.read_text() == self.CA
         assert plan.call_args.kwargs == {"force_restart": False}
+
+    def test_unit_data_left_behind_is_not_read(
+        self,
+        context: testing.Context,
+        all_relations: list,
+        client_secrets: list,
+        charm_copy: Path,
+        mocker: MockerFixture,
+    ) -> None:
+        """A provider that moved to application data withdraws its certificates there."""
+        charm_copy.write_text(self.CA)
+        mocker.patch("charm.WorkloadService.update_ca_certs", return_value=True)
+        mocker.patch("charm.PebbleService.plan")
+        left_behind = testing.Relation(
+            endpoint="receive-ca-cert",
+            interface="certificate_transfer",
+            remote_app_data={"certificates": "[]", "version": "1"},
+            remote_units_data={0: {"ca": self.CA, "certificate": self.CA}},
+        )
+        state = create_state(
+            relations=[*all_relations, left_behind],
+            secrets=[*client_secrets, envelope_key_secret()],
+        )
+
+        context.run(context.on.config_changed(), state)
+
+        assert not charm_copy.exists()
+
+    def test_renewed_pem_text_is_applied_in_its_own_hook(
+        self,
+        context: testing.Context,
+        all_relations: list,
+        client_secrets: list,
+        charm_copy: Path,
+        mocker: MockerFixture,
+    ) -> None:
+        """The library emits no event for it: it reads no certificate before and after."""
+        mocker.patch("charm.WorkloadService.update_ca_certs", return_value=True)
+        mocker.patch("charm.PebbleService.plan")
+        relation = testing.Relation(
+            endpoint="receive-ca-cert",
+            interface="certificate_transfer",
+            remote_units_data={0: {"ca": self.CA, "certificate": self.CA}},
+        )
+        state = create_state(
+            relations=[*all_relations, relation],
+            secrets=[*client_secrets, envelope_key_secret()],
+        )
+        state = context.run(context.on.relation_changed(relation, remote_unit=0), state)
+        ca = self.CA.replace("MIIB", "MIIC")
+        renewed = replace(
+            state.get_relation(relation.id),
+            remote_units_data={0: {"ca": ca, "certificate": ca}},
+        )
+        others = [r for r in state.relations if r.id != relation.id]
+
+        state = replace(state, relations=[*others, renewed])
+        context.run(context.on.relation_changed(renewed, remote_unit=0), state)
+
+        assert charm_copy.read_text() == ca
 
     def test_bundle_is_read_once_a_hook(
         self,

@@ -13,6 +13,7 @@ dependencies = [
     "lightkube~=1.0.0",
     "lightkube-models~=1.37.0.8",
     "jsonschema",
+    "charmlibs-interfaces-certificate-transfer~=1.1.1",
     "charmlibs-interfaces-oauth~=1.2.0",
     "charmlibs-interfaces-istio-ingress-route==1.0.2",
     "setuptools>=70.0.0",
