@@ -219,7 +219,7 @@ resources:
   oci-image:
     type: oci-image
     description: OCI image for sso-service
-    upstream-source: ghcr.io/canonical/sso-service:bysso-d3b8476c
+    upstream-source: ghcr.io/canonical/sso-service:v0.1.1
 
 parts:
   charm:
