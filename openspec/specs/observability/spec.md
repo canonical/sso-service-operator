@@ -14,7 +14,7 @@ Key decisions:
 - **The log alert selects on a label that the streams have**. The streams that Pebble forwards have the label `charm` and no label `juju_charm`. A rule with the topology labels of the library can select on `juju_charm`, and it then matches no stream. Thus the rule has its own selector, and the charm turns the topology labels off.
 - **The log alert also groups by the UUID of the model**, because 2 models can have one name.
 - **2 alert rules use the metrics of the service**. One rule is for sign-ins that end as unavailable. The other rule is for writes to the Tenant Service that fail.
-- **The leader accepts a tracing provider that sent only one endpoint**. A unit that is not the leader does not (see the requirement "Tracing").
+- **Each unit accepts a tracing provider that sent only one endpoint**.
 
 Non-goals:
 
@@ -80,17 +80,17 @@ The charm SHALL give one dashboard over the `grafana-dashboard` relation (interf
 ### Requirement: Tracing
 The charm SHALL ask the provider of the `tracing` relation (interface `tracing`) for the protocols `otlp_http` and `otlp_grpc`. The relation is optional and takes one provider. The charm sets these variables of the service:
 
-| variable | with a provider that is ready | without one |
+| variable | with a provider that sent an endpoint | without one |
 |---|---|---|
 | `TRACING_ENABLED` | true | false |
 | `OTEL_HTTP_ENDPOINT` | the `otlp_http` endpoint without its scheme | empty |
 | `OTEL_GRPC_ENDPOINT` | the `otlp_grpc` endpoint without its scheme | empty |
 
-When the provider did not send one of the 2 endpoints, the leader SHALL leave the variable of that endpoint empty. The leader still sets the other variable. This rule does not hold on a unit that is not the leader. There, the tracing library reads application data that only the leader can read. The charm does not handle that error, and the hook fails when the unit plans the service. The charm reconciles when an endpoint changes and when the provider removes it.
+When the provider did not send one of the 2 endpoints, the charm SHALL leave the variable of that endpoint empty and set the other variable. This applies to each unit. The charm SHALL read the endpoints from the data of the provider only. The charm reconciles when an endpoint changes and when the provider removes it.
 
 #### Scenario: The provider sends only the HTTP endpoint
 - **WHEN** the provider is ready and sends `http://tempo:4318` for `otlp_http` and nothing for `otlp_grpc`
-- **THEN** the leader plans the service with `TRACING_ENABLED` true and `OTEL_HTTP_ENDPOINT` set to `tempo:4318`
+- **THEN** each unit plans the service with `TRACING_ENABLED` true and `OTEL_HTTP_ENDPOINT` set to `tempo:4318`
 - **AND** `OTEL_GRPC_ENDPOINT` is empty
 
 #### Scenario: No tracing relation
