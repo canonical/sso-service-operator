@@ -83,7 +83,7 @@ The charm has one handler, the reconciliation, for almost every event. The recon
 
 - **Decision**: The charm compares the CA bundle of the relation with its copy and acts only on a difference. It reads the CA bundle one time in a hook, compares byte for byte, and puts the copy back when the update fails. It applies the CA bundle only in a hook that plans the service, and restarts the service when the file of the workload changes.
 - **Rationale**:
-  - The library of the interface takes a unit out of the relation when it reads a bundle that a provider sent as unit data, and it reads before the charm. Thus the charm reads the data of the relations itself.
+  - A version of the library of the interface before 1.1.1 takes a unit out of the relation when it reads a bundle that a provider sent as unit data, and it reads before the charm. Thus the charm needs version 1.1.1 or later.
   - A comparison as text changes CRLF line ends, and a bundle with such line ends then never equals its copy.
   - A copy that stays after a failed update says that the work is done, and the charm then never tries again.
   - The service is a Go program. It loads the system certificates one time, thus it needs a restart to use a new file.

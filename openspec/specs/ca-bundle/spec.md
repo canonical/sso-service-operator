@@ -8,7 +8,9 @@ Key decisions:
 
 - **The charm keeps a copy of the CA bundle that it applied**. The charm acts only when the CA bundle of the relations differs from the copy.
 - **One read in a hook**. Both reconciliations of a hook then use the same CA bundle.
-- **The charm reads the data of the relations itself**. The library of the interface takes a unit out of the relation when it reads a bundle that a provider sent as unit data, and it reads before the charm. With the library, the charm read no certificate of a provider with one unit.
+- **The library of the interface reads the certificates, and the charm adds the older form**. A provider that uses the older form sends unit data. The library reads that form only in part: JSON values, and one unit.
+- **The library is version 1.1.1 or later**. An earlier version takes a unit out of the relation when it reads unit data, and it reads before the charm. With it, the charm read no certificate of a provider with one unit.
+- **The charm uses the events of the relation, and not the events of the library**. The library sends its event only when the certificates that it reads change. Thus it sends no event for a change of PEM text.
 - **The comparison is byte for byte**. As text, a bundle with CRLF line ends never equals its copy.
 - **A failed update puts the copy back**. The next reconciliation then finds the difference and tries again.
 - **The charm applies the CA bundle only in a hook that plans the service**. The service never loads a file that the charm pushes without a restart.
@@ -27,9 +29,10 @@ Non-goals:
 The charm SHALL build the CA bundle from all the `receive-ca-cert` relations (interface `certificate_transfer`). The relation is optional. The CA bundle holds these certificates:
 
 - The `certificates` in the application data of each provider.
-- The `ca` and the `chain` in the data of each unit of each provider, which is the older form. A value is JSON or the PEM text itself.
+- The `ca` in the data of each unit of a provider that did not write `version` as `1` in its application data. This is the older form. The value is JSON or the PEM text itself.
+- The `chain` in the data of one unit of such a provider, when its values are JSON and the provider has no `certificates`.
 
-The charm SHALL read these values from the data of the relations, and not through the library of the interface. It does not read a relation that is being removed. The charm removes duplicates, sorts the certificates and joins them with a line feed. The charm SHALL read the CA bundle from the relations at most one time in a hook, and use that value for the whole hook.
+The charm SHALL read no unit data of a provider that wrote `version` as `1`. Such a provider can leave old unit data behind. The charm does not read a relation that is being removed. The charm removes duplicates, sorts the certificates and joins them with a line feed. The charm SHALL read the CA bundle from the relations at most one time in a hook, and use that value for the whole hook.
 
 #### Scenario: A hook that reconciles 2 times
 - **WHEN** one hook runs the reconciliation 2 times and a provider sent its certificates as unit data
@@ -40,6 +43,14 @@ The charm SHALL read these values from the data of the relations, and not throug
 - **WHEN** a `relation-changed` hook of `receive-ca-cert` runs for a provider with one unit that sends unit data only
 - **THEN** the CA bundle has the `ca` and the `chain` of that unit, in that hook and in a hook of another kind
 - **AND** the service does not restart when the unit sent the same certificates before
+
+#### Scenario: A provider renews a certificate that it sends as PEM text
+- **WHEN** a unit of a provider changes the PEM text of its `ca` and the `relation-changed` hook runs
+- **THEN** the charm starts its usual sequence in that hook with the new CA bundle
+
+#### Scenario: A provider that moved to application data
+- **WHEN** a provider wrote `version` as `1` and no certificate in its application data, and the data of its unit still has a `ca`
+- **THEN** the CA bundle does not have that `ca`
 
 ### Requirement: The charm applies a changed CA bundle and restarts the service
 The charm SHALL keep a copy of the CA bundle that it last applied, in the file `/tmp/charm/charm-certificates.crt` of the charm container. The charm SHALL compare the CA bundle with the copy, byte for byte. The charm does this in each reconciliation in which conditions 1 to 12 of `workload-service` are true. When they are equal, the charm does nothing. When they differ, the charm SHALL do these steps:
