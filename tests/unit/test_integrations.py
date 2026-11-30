@@ -6,7 +6,10 @@ from unittest.mock import MagicMock, create_autospec
 import pytest
 from charmlibs.interfaces.istio_ingress_route import IstioIngressRouteRequirer
 from charmlibs.interfaces.oauth import OAuthRequirer
-from charms.tempo_coordinator_k8s.v0.tracing import TracingEndpointRequirer
+from charms.tempo_coordinator_k8s.v0.tracing import (
+    TracingEndpointRequirer,
+    TracingProviderAppData,
+)
 from pydantic import AnyHttpUrl
 
 from integrations import (
@@ -64,19 +67,23 @@ class TestPublicRouteData:
 
 
 class TestTracingData:
-    @pytest.mark.parametrize("missing", ["otlp_http", "otlp_grpc"])
-    def test_load_without_an_endpoint(self, missing: str) -> None:
-        """A provider that has not sent one of the two endpoints yet is still read."""
-        endpoints = {"otlp_http": "http://tempo:4318", "otlp_grpc": "tempo:4317", missing: None}
+    HTTP = {"protocol": {"name": "otlp_http", "type": "http"}, "url": "http://tempo:4318"}
+    GRPC = {"protocol": {"name": "otlp_grpc", "type": "grpc"}, "url": "tempo:4317"}
+
+    @pytest.mark.parametrize(
+        "receivers, expected",
+        [
+            pytest.param([HTTP], TracingData(True, http_endpoint="tempo:4318"), id="no otlp_grpc"),
+            pytest.param([GRPC], TracingData(True, grpc_endpoint="tempo:4317"), id="no otlp_http"),
+            pytest.param([], TracingData(), id="no endpoint"),
+        ],
+    )
+    def test_load_without_an_endpoint(self, receivers: list, expected: TracingData) -> None:
+        """A provider that has not sent the two endpoints yet is still read."""
         requirer = create_autospec(TracingEndpointRequirer, instance=True)
-        requirer.is_ready.return_value = True
-        requirer.get_endpoint.side_effect = endpoints.get
+        requirer.get_all_endpoints.return_value = TracingProviderAppData(receivers=receivers)
 
-        data = TracingData.load(requirer)
-
-        assert data.is_ready
-        assert data.http_endpoint == (endpoints["otlp_http"] or "").removeprefix("http://")
-        assert data.grpc_endpoint == (endpoints["otlp_grpc"] or "")
+        assert TracingData.load(requirer) == expected
 
 
 class TestDatabaseConfig:

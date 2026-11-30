@@ -403,10 +403,7 @@ class SSOServiceOperatorCharm(ops.CharmBase):
 
     @cached_property
     def _cached_ca_bundle(self) -> str:
-        """CA bundle, computed once per charm instance.
-
-        A bundle sent as unit data is consumed by the library when it is read.
-        """
+        """CA bundle, computed once per charm instance."""
         return TLSCertificates.load(self.certificate_transfer_requirer).ca_bundle
 
     @cached_property

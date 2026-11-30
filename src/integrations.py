@@ -43,7 +43,7 @@ from charms.kratos_external_idp_integrator.v1.kratos_external_provider import (
 )
 from charms.tempo_coordinator_k8s.v0.tracing import TracingEndpointRequirer
 from charms.tenant_service.v0.tenant_service_info import TenantServiceInfoRequirer
-from ops.model import Model
+from ops.model import Model, Unit
 from pydantic import AnyHttpUrl
 from sso_service_info import SSOServiceInfoProvider
 
@@ -230,24 +230,21 @@ class TracingData:
     @classmethod
     def load(cls, requirer: TracingEndpointRequirer) -> "TracingData":
         """Load the tracing data."""
-        if not (is_ready := requirer.is_ready()):
-            return TracingData()
+        # Not get_endpoint: for an endpoint the provider has not sent, it reads the charm's own
+        # application data, which only the leader may read.
+        endpoints = requirer.get_all_endpoints()
+        receivers = endpoints.receivers if endpoints else []
+        urls = {receiver.protocol.name: urlparse(receiver.url) for receiver in receivers}
 
-        # The provider may not have sent an endpoint yet: neither is parsed unless it is there.
-        http_endpoint_raw = requirer.get_endpoint("otlp_http")
-        http_endpoint = ""
-        if http_endpoint_raw:
-            parsed = urlparse(http_endpoint_raw)
-            http_endpoint = parsed.geturl().replace(f"{parsed.scheme}://", "", 1)
+        def without_scheme(protocol: str) -> str:
+            if not (url := urls.get(protocol)):
+                return ""
+            return url.geturl().replace(f"{url.scheme}://", "", 1)
 
-        grpc_endpoint_raw = requirer.get_endpoint("otlp_grpc")
-        grpc_endpoint = ""
-        if grpc_endpoint_raw:
-            parsed = urlparse(grpc_endpoint_raw)
-            grpc_endpoint = parsed.geturl().replace(f"{parsed.scheme}://", "", 1)
-
+        http_endpoint = without_scheme("otlp_http")
+        grpc_endpoint = without_scheme("otlp_grpc")
         return TracingData(
-            is_ready=is_ready,
+            is_ready=bool(http_endpoint or grpc_endpoint),
             http_endpoint=http_endpoint,
             grpc_endpoint=grpc_endpoint,
         )
@@ -616,23 +613,34 @@ class TLSCertificates:
 
     @classmethod
     def load(cls, requirer: CertificateTransferRequires) -> "TLSCertificates":
-        """Fetch the CA certificates from all receive-ca-cert integrations."""
-        # deal with v1 relations
-        ca_certs = requirer.get_all_certificates()
+        """Fetch the CA certificates from all receive-ca-cert integrations.
 
-        # deal with v0 relations
-        cert_transfer_integrations = requirer.charm.model.relations[
-            CERTIFICATE_TRANSFER_INTEGRATION_NAME
-        ]
-
-        for integration in cert_transfer_integrations:
-            ca = {
-                integration.data[unit]["ca"]
-                for unit in integration.units
-                if "ca" in integration.data.get(unit, {})
-            }
-            ca_certs.update(ca)
+        The library takes a unit out of the units of a relation when it reads the older form,
+        unit data, and it reads before the charm does: the data is read here, and the units
+        are those that have data.
+        """
+        ca_certs: set[str] = set()
+        for integration in requirer.charm.model.relations[CERTIFICATE_TRANSFER_INTEGRATION_NAME]:
+            if not (integration.active and integration.app):
+                continue
+            ca_certs.update(_certificates(integration.data[integration.app].get("certificates")))
+            for unit in integration.data:
+                if isinstance(unit, Unit) and unit.app == integration.app:
+                    ca_certs.update(_certificates(integration.data[unit].get("ca")))
+                    ca_certs.update(_certificates(integration.data[unit].get("chain")))
 
         ca_bundle = "\n".join(sorted(ca_certs))
 
         return cls(ca_bundle=ca_bundle)
+
+
+def _certificates(value: str | None) -> list[str]:
+    """Read a field of the certificate_transfer interface: JSON, or a PEM text as it is."""
+    if not value:
+        return []
+    try:
+        decoded = json.loads(value)
+    except ValueError:
+        decoded = value
+    certificates = decoded if isinstance(decoded, list) else [decoded]
+    return [certificate for certificate in certificates if certificate]

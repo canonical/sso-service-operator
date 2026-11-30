@@ -176,13 +176,16 @@ class TestIntegrationEvents:
 
         assert environment(state_out)["PUBLIC_URL"] == "https://login.example.com/sso"
 
+    @pytest.mark.parametrize("leader", [True, False])
     def test_tracing_endpoint_reaches_the_workload(
         self,
         context: testing.Context,
         all_relations: list,
         client_secrets: list,
         mocked_is_running: MagicMock,
+        leader: bool,
     ) -> None:
+        """The endpoint that is not there yet reads nothing that a follower may not read."""
         tracing = testing.Relation(
             endpoint="tracing",
             interface="tracing",
@@ -191,9 +194,12 @@ class TestIntegrationEvents:
                     {"protocol": {"name": "otlp_http", "type": "http"}, "url": "http://tempo:4318"}
                 ])
             },
+            local_app_data={"receivers": json.dumps(["otlp_http", "otlp_grpc"])},
         )
         state = create_state(
-            relations=[*all_relations, tracing], secrets=[*client_secrets, envelope_key_secret()]
+            leader=leader,
+            relations=[*all_relations, tracing],
+            secrets=[*client_secrets, envelope_key_secret()],
         )
 
         env = environment(context.run(context.on.relation_changed(tracing), state))
@@ -856,6 +862,45 @@ class TestCABundle:
         assert plan.call_args.kwargs == {"force_restart": True}
         assert charm_copy.exists() is sent
 
+    @pytest.mark.parametrize(
+        "ca, chain",
+        [
+            pytest.param(json.dumps(CA), json.dumps([CA]), id="JSON"),
+            pytest.param(json.dumps(CA), json.dumps(None), id="JSON without a chain"),
+            pytest.param(CA, json.dumps([CA]), id="PEM text"),
+        ],
+    )
+    @pytest.mark.parametrize("units", [1, 2])
+    def test_bundle_sent_as_unit_data_is_kept_in_its_own_hook(
+        self,
+        context: testing.Context,
+        all_relations: list,
+        client_secrets: list,
+        charm_copy: Path,
+        mocker: MockerFixture,
+        ca: str,
+        chain: str,
+        units: int,
+    ) -> None:
+        """The library reads first in this hook, and takes a unit out of the relation's units."""
+        charm_copy.write_text(self.CA)
+        plan = mocker.patch("charm.PebbleService.plan")
+        data = {"ca": ca, "certificate": ca, "chain": chain}
+        sent_by_units = testing.Relation(
+            endpoint="receive-ca-cert",
+            interface="certificate_transfer",
+            remote_units_data=dict.fromkeys(range(units), data),
+        )
+        state = create_state(
+            relations=[*all_relations, sent_by_units],
+            secrets=[*client_secrets, envelope_key_secret()],
+        )
+
+        context.run(context.on.relation_changed(sent_by_units, remote_unit=0), state)
+
+        assert charm_copy.read_text() == self.CA
+        assert plan.call_args.kwargs == {"force_restart": False}
+
     def test_bundle_is_read_once_a_hook(
         self,
         context: testing.Context,
@@ -865,7 +910,7 @@ class TestCABundle:
         charm_copy: Path,
         mocker: MockerFixture,
     ) -> None:
-        """Reading a bundle sent as unit data consumes it, and this hook reconciles twice."""
+        """This hook reconciles twice."""
         charm_copy.write_text(self.CA)
         push = mocker.patch("charm.WorkloadService.update_ca_certs", return_value=True)
         plan = mocker.patch("charm.PebbleService.plan")

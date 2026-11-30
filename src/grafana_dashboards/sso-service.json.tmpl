@@ -34,7 +34,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (reason) (rate(sso_callback_outcomes_total{juju_model=\"$juju_model\",juju_application=\"$juju_application\"}[5m]))",
+          "expr": "sum by (reason) (rate(sso_callback_outcomes_total{juju_model=~\"$juju_model\",juju_application=~\"$juju_application\"}[5m]))",
           "legendFormat": "{{reason}}",
           "refId": "A"
         }
@@ -59,7 +59,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (outcome) (rate(sso_first_sign_ins_total{juju_model=\"$juju_model\",juju_application=\"$juju_application\"}[5m]))",
+          "expr": "sum by (outcome) (rate(sso_first_sign_ins_total{juju_model=~\"$juju_model\",juju_application=~\"$juju_application\"}[5m]))",
           "legendFormat": "{{outcome}}",
           "refId": "A"
         }
@@ -84,12 +84,12 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(sso_attempts_verified_total{juju_model=\"$juju_model\",juju_application=\"$juju_application\"}[5m]))",
+          "expr": "sum(rate(sso_attempts_verified_total{juju_model=~\"$juju_model\",juju_application=~\"$juju_application\"}[5m]))",
           "legendFormat": "verified",
           "refId": "A"
         },
         {
-          "expr": "sum(rate(sso_verify_attempt_refused_total{juju_model=\"$juju_model\",juju_application=\"$juju_application\"}[5m]))",
+          "expr": "sum(rate(sso_verify_attempt_refused_total{juju_model=~\"$juju_model\",juju_application=~\"$juju_application\"}[5m]))",
           "legendFormat": "refused",
           "refId": "B"
         }
@@ -114,7 +114,7 @@
       },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(storage_query_duration_seconds_bucket{juju_model=\"$juju_model\",juju_application=\"$juju_application\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(storage_query_duration_seconds_bucket{juju_model=~\"$juju_model\",juju_application=~\"$juju_application\"}[5m])))",
           "legendFormat": "{{operation}}",
           "refId": "A"
         }
@@ -139,7 +139,7 @@
       },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum by (le, route) (rate(http_response_time_seconds_bucket{juju_model=\"$juju_model\",juju_application=\"$juju_application\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, route) (rate(http_response_time_seconds_bucket{juju_model=~\"$juju_model\",juju_application=~\"$juju_application\"}[5m])))",
           "legendFormat": "{{route}}",
           "refId": "A"
         }
@@ -164,7 +164,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (rpc) (increase(sso_tenant_service_write_failures_total{juju_model=\"$juju_model\",juju_application=\"$juju_application\"}[15m]))",
+          "expr": "sum by (rpc) (increase(sso_tenant_service_write_failures_total{juju_model=~\"$juju_model\",juju_application=~\"$juju_application\"}[15m]))",
           "legendFormat": "{{rpc}}",
           "refId": "A"
         }
