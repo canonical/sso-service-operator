@@ -135,7 +135,7 @@ def mocked_is_running(mocker: MockerFixture) -> MagicMock:
 # ---------------------------------------------------------------------------
 @pytest.fixture
 def mocked_cli(mocker: MockerFixture) -> MagicMock:
-    return mocker.patch("charm.CommandLine")
+    return mocker.patch("charm.CommandLine", autospec=True)
 
 
 @pytest.fixture

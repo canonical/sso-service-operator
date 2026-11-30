@@ -19,6 +19,8 @@ class HTTPClient:
     ) -> None:
         self._token_url = token_url.rstrip("/")
         self._session = requests.Session()
+        # Not the proxy and the CA bundle of the hook's environment.
+        self._session.trust_env = False
         # The proxy of the workload, unless no_proxy names the endpoint's host.
         proxies = {k: v for k, v in {"http": http_proxy, "https": https_proxy}.items() if v}
         if proxies and not (
@@ -33,7 +35,7 @@ class HTTPClient:
     @property
     def proxied(self) -> bool:
         """Whether the token request goes through a proxy."""
-        return bool(self._session.proxies)
+        return bool(requests.utils.select_proxy(self._token_url, self._session.proxies))
 
     def __enter__(self) -> Self:
         """Enter the context manager."""
@@ -57,6 +59,9 @@ class HTTPClient:
 
         Returns:
             The access token string.
+
+        Raises:
+            ValueError: If the answer's access token is empty or not a string.
         """
         response = self._session.post(
             self._token_url,
@@ -69,4 +74,7 @@ class HTTPClient:
         )
         response.raise_for_status()
         token_data = response.json()
-        return token_data["access_token"]
+        token = token_data["access_token"]
+        if not isinstance(token, str) or not token:
+            raise ValueError("empty or invalid access_token")
+        return token

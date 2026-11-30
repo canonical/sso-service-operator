@@ -314,15 +314,20 @@ class TestUpdateConnectionAction:
         self,
         context: testing.Context,
         mocked_cli: MagicMock,
+        mocked_requests: MagicMock,
+        oauth_relation: testing.Relation,
+        oauth_client_secret: testing.Secret,
         content: dict | None,
         reason: str,
     ) -> None:
         secret = testing.Secret(tracked_content=content or {"client-secret": "idp-secret"})
-        state = create_state(secrets=[secret] if content else [])
+        secrets = [oauth_client_secret, *([secret] if content else [])]
+        state = create_state(relations=[oauth_relation], secrets=secrets)
         params = {"tenant-id": TENANT, "connection-id": CONNECTION, "client-secret-id": secret.id}
         with pytest.raises(testing.ActionFailed, match=reason):
             context.run(context.on.action("update-connection", params=params), state)
         mocked_cli.return_value.update_connection.assert_not_called()
+        mocked_requests.assert_not_called()
 
     def test_latest_revision_of_the_secret(
         self,
