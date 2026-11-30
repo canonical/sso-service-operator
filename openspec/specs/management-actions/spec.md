@@ -100,7 +100,7 @@ Before each command, the charm SHALL ask the main Hydra for an access token of t
 - It uses the `client_credentials` grant, with the client id and the client secret as HTTP basic authentication.
 - It asks for no scope.
 - It has a timeout of 10 seconds. The timeout applies to the connection, and then to each wait for data of the answer.
-- It goes through the proxy of the `https_proxy` option, or of `http_proxy` for an `http` endpoint. When `no_proxy` names the host of the endpoint, it goes without the proxy.
+- It goes through the proxy of the `https_proxy` option, or of `http_proxy` for an `http` endpoint. When `no_proxy` names the host of the endpoint, it goes without the proxy. The request SHALL NOT use a proxy or a CA bundle from the environment variables of the charm container.
 - It verifies the certificate of the endpoint. When the file `/tmp/ca-certificates.crt` exists in the charm container, the charm verifies against that file (see `ca-bundle`). In all other cases, the charm uses the certificates that come with the HTTP library.
 
 An action SHALL NOT fail before the command because the charm has no token. When the charm has no token, it SHALL give the command `--token=no-token`. The service refuses that value, and the action fails with the error of the command. The charm has no token in these cases:
@@ -108,9 +108,9 @@ An action SHALL NOT fail before the command because the charm has no token. When
 1. The `oauth` relation gives no client id or no client secret. The charm then does not send the request.
 2. The request fails, or the endpoint answers with an error status.
 3. The answer is not JSON, or it is a JSON object with no `access_token`.
-4. The `access_token` of the answer is empty.
+4. The `access_token` of the answer is empty, or is not a string.
 
-In cases 2 and 3, the charm writes `Failed to obtain management token` to its log. An error of another kind fails the action with `Failed to <verb> <noun>: <error>`, and the management command does not run. Examples are a Juju secret of the client that the charm cannot read, and an answer that is JSON but not an object.
+In cases 2, 3 and 4, the charm writes `Failed to obtain management token` to its log. An error of another kind fails the action with `Failed to <verb> <noun>: <error>`, and the management command does not run. Examples are a Juju secret of the client that the charm cannot read, and an answer that is JSON but not an object.
 
 #### Scenario: The main Hydra gives a token
 - **WHEN** the operator runs `get-policy` and the main Hydra answers the request with a token
