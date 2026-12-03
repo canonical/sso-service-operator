@@ -23,15 +23,16 @@ Non-goals:
 ### Requirement: The leader creates the envelope key one time
 When the application has no envelope key, the leader SHALL create a Juju secret of the application with the label `envelopekey`. The secret has one entry, `key`. The value of `key` is one of these:
 
-- The initial key, when the `initial_envelope_key_secret_id` option is set (see the next requirement).
+- The initial key, when the `initial_envelope_key_secret_id` option is set (see the requirement "The initial envelope key").
 - A new key in all other cases. A new key is the base64 text of 32 random bytes.
-
-When the secret exists, the charm SHALL NOT change its content. A unit that is not the leader SHALL NOT create the secret. The charm SHALL give the service the key in `ENVELOPE_KEY`. Each unit reads the latest revision of the secret.
 
 #### Scenario: The first reconciliation of the leader
 - **WHEN** the leader reconciles, the application has no envelope key and the option is not set
 - **THEN** the leader creates the secret `envelopekey` with a new key of 44 base64 characters
 - **AND** the charm plans the service with that key in `ENVELOPE_KEY`
+
+### Requirement: The secret of the envelope key
+When the secret exists, the charm SHALL NOT change its content. A unit that is not the leader SHALL NOT create the secret. The charm SHALL give the service the key in `ENVELOPE_KEY`. Each unit reads the latest revision of the secret.
 
 #### Scenario: A unit that is not the leader
 - **WHEN** a unit that is not the leader reconciles and the application has no envelope key
@@ -39,17 +40,7 @@ When the secret exists, the charm SHALL NOT change its content. A unit that is n
 - **AND** the unit is Waiting with `Waiting for secrets creation`
 
 ### Requirement: The initial envelope key
-The `initial_envelope_key_secret_id` option SHALL name a Juju secret that holds the envelope key to start with, in the entry `key`. The charm removes white space at the start and at the end of the value. The key is usable only when it is the base64 text of exactly 32 bytes.
-
-When the leader cannot read the secret, or the key is not usable, the leader SHALL NOT create an envelope key. While the application has no envelope key, the unit is then Blocked with `Invalid configuration: <reason>`. The reason is one of these:
-
-| reason | when |
-|---|---|
-| `initial_envelope_key_secret_id: secret not found` | the secret does not exist |
-| `initial_envelope_key_secret_id: cannot read the secret, grant it to the application` | the charm cannot read the secret for another cause |
-| ``initial_envelope_key_secret_id: the secret has no `key` entry`` | the secret has no entry `key` |
-| `initial_envelope_key_secret_id: the key is not base64` | the value is not base64 text |
-| `initial_envelope_key_secret_id: the key is not 32 bytes` | the value does not decode to 32 bytes |
+The `initial_envelope_key_secret_id` option SHALL name a Juju secret that holds the envelope key to start with, in the entry `key`. The charm removes white space at the start and at the end of the value. The key is usable only when it is the base64 text of exactly 32 bytes. When the leader cannot read the secret, or the key is not usable, the leader SHALL NOT create an envelope key.
 
 #### Scenario: A restore into a new deployment
 - **WHEN** the operator deploys the application with the option set to a secret that holds a usable key
@@ -57,25 +48,55 @@ When the leader cannot read the secret, or the key is not usable, the leader SHA
 - **THEN** the leader creates the secret `envelopekey` with the key of the operator
 - **AND** the charm plans the service with that key in `ENVELOPE_KEY`
 
+### Requirement: The secret of the initial key cannot be read
+While the application has no envelope key and the leader cannot read the secret of the option, the unit SHALL be Blocked with `Invalid configuration: <reason>`. The reason is one of these:
+
+| reason | when |
+|---|---|
+| `initial_envelope_key_secret_id: secret not found` | the secret does not exist |
+| `initial_envelope_key_secret_id: cannot read the secret, grant it to the application` | the charm cannot read the secret for another cause |
+
+#### Scenario: A secret that does not exist
+- **WHEN** the application has no envelope key and the option names a secret that does not exist
+- **THEN** the leader creates no envelope key
+- **AND** the unit is Blocked with `Invalid configuration: initial_envelope_key_secret_id: secret not found`
+
+### Requirement: The initial key is not usable
+While the application has no envelope key and the option has no usable key, the unit SHALL be Blocked with `Invalid configuration: <reason>`. The reason is one of these:
+
+| reason | when |
+|---|---|
+| ``initial_envelope_key_secret_id: the secret has no `key` entry`` | the secret has no entry `key` |
+| `initial_envelope_key_secret_id: the key is not base64` | the value is not base64 text |
+| `initial_envelope_key_secret_id: the key is not 32 bytes` | the value does not decode to 32 bytes |
+
 #### Scenario: A key that is too short
 - **WHEN** the option names a secret whose `key` decodes to fewer than 32 bytes
 - **THEN** the leader creates no envelope key
 - **AND** the unit is Blocked with `Invalid configuration: initial_envelope_key_secret_id: the key is not 32 bytes`
 
 ### Requirement: The option does not change a key that exists
-When the application has an envelope key, the charm SHALL NOT change the key, whatever the value of `initial_envelope_key_secret_id`. The charm compares the option with the key in use in every hook:
+When the application has an envelope key, the charm SHALL NOT change the key, whatever the value of `initial_envelope_key_secret_id`. The charm compares the option with the key in use in every hook. When the option is not set, or names the key in use, no status applies.
 
-| the option | status |
-|---|---|
-| is not set, or names the key in use | none |
-| names a usable key that is not the key in use | Blocked, `initial_envelope_key_secret_id is not the key in use (unchanged): remove and redeploy the application to change it` |
-| names a secret that the charm cannot read, or a key that is not usable | Blocked, `Cannot compare initial_envelope_key_secret_id with the key in use (unchanged): grant or fix its secret, or unset it` |
+#### Scenario: The option names the key in use
+- **WHEN** the application has an envelope key and the option names a secret that holds the key in use
+- **THEN** no status about the option applies
+- **AND** the charm plans the service with the key in use in `ENVELOPE_KEY`
 
-These 2 statuses SHALL NOT stop the plan of the service. The service continues to run with the key in use.
+### Requirement: The option names another key
+When the application has an envelope key and the option names a usable key that is not the key in use, the unit SHALL be Blocked with `initial_envelope_key_secret_id is not the key in use (unchanged): remove and redeploy the application to change it`. This status SHALL NOT stop the plan of the service. The service continues to run with the key in use.
 
 #### Scenario: The option is set to another key after the first start
 - **WHEN** the application has an envelope key and the operator sets the option to a secret with another key
 - **THEN** the unit is Blocked with the status that says that the option is not the key in use
+- **AND** the charm plans the service with the key in use in `ENVELOPE_KEY`
+
+### Requirement: The option cannot be compared with the key in use
+When the application has an envelope key and the option names a secret that the charm cannot read, or a key that is not usable, the unit SHALL be Blocked with `Cannot compare initial_envelope_key_secret_id with the key in use (unchanged): grant or fix its secret, or unset it`. This status SHALL NOT stop the plan of the service. The service continues to run with the key in use.
+
+#### Scenario: The option names a secret that the charm cannot read
+- **WHEN** the application has an envelope key and the option names a secret that is not granted to the application
+- **THEN** the unit is Blocked with the status that says that the charm cannot compare the option with the key in use
 - **AND** the charm plans the service with the key in use in `ENVELOPE_KEY`
 
 ### Requirement: The get-envelope-key action

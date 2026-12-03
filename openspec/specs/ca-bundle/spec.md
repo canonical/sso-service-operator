@@ -26,18 +26,19 @@ Non-goals:
 
 ## Requirements
 ### Requirement: The CA bundle from the relation
-The charm SHALL build the CA bundle from all the `receive-ca-cert` relations (interface `certificate_transfer`). The relation is optional. The CA bundle holds these certificates:
+The charm SHALL build the CA bundle from all the `receive-ca-cert` relations (interface `certificate_transfer`). The relation is optional. The CA bundle holds the `certificates` in the application data of each provider, and the certificates of the older form (see the next requirement). The charm does not read a relation that is being removed. The charm removes duplicates, sorts the certificates and joins them with a line feed.
 
-- The `certificates` in the application data of each provider.
-- The `ca` in the data of each unit of a provider that did not write `version` as `1` in its application data. This is the older form. The value is JSON or the PEM text itself.
-- The `chain` in the data of one unit of such a provider, when its values are JSON and the provider has no `certificates`.
+#### Scenario: 2 providers send the same certificate
+- **WHEN** 2 providers send the same certificate in their application data
+- **THEN** the CA bundle has that certificate one time
 
-The charm SHALL read no unit data of a provider that wrote `version` as `1`. Such a provider can leave old unit data behind. The charm does not read a relation that is being removed. The charm removes duplicates, sorts the certificates and joins them with a line feed. The charm SHALL read the CA bundle from the relations at most one time in a hook, and use that value for the whole hook.
+### Requirement: The older form of the certificates
+A provider that did not write `version` as `1` in its application data uses the older form. From such a provider, the CA bundle SHALL also hold these certificates:
 
-#### Scenario: A hook that reconciles 2 times
-- **WHEN** one hook runs the reconciliation 2 times and a provider sent its certificates as unit data
-- **THEN** both reconciliations use the same CA bundle
-- **AND** the service does not restart because of the second reconciliation
+- The `ca` in the data of each unit. The value is JSON or the PEM text itself.
+- The `chain` in the data of one unit, when its values are JSON and the provider has no `certificates`.
+
+The charm SHALL read no unit data of a provider that wrote `version` as `1`. Such a provider can leave old unit data behind.
 
 #### Scenario: A provider with one unit that uses the older form
 - **WHEN** a `relation-changed` hook of `receive-ca-cert` runs for a provider with one unit that sends unit data only
@@ -52,25 +53,16 @@ The charm SHALL read no unit data of a provider that wrote `version` as `1`. Suc
 - **WHEN** a provider wrote `version` as `1` and no certificate in its application data, and the data of its unit still has a `ca`
 - **THEN** the CA bundle does not have that `ca`
 
-### Requirement: The charm applies a changed CA bundle and restarts the service
-The charm SHALL keep a copy of the CA bundle that it last applied, in the file `/tmp/charm/charm-certificates.crt` of the charm container. The charm SHALL compare the CA bundle with the copy, byte for byte. The charm does this in each reconciliation in which conditions 1 to 12 of `workload-service` are true. When they are equal, the charm does nothing. When they differ, the charm SHALL do these steps:
+### Requirement: One read of the CA bundle in a hook
+The charm SHALL read the CA bundle from the relations at most one time in a hook, and use that value for the whole hook.
 
-1. Write the CA bundle to the copy. When the CA bundle is empty, the charm deletes the copy.
-2. Run `update-ca-certificates --fresh --etccertsdir /tmp --localcertsdir /tmp/charm` in the charm container. The command builds `/tmp/ca-certificates.crt` from the system certificates and the copy.
-3. Push `/tmp/ca-certificates.crt` to `/etc/ssl/certs/ca-certificates.crt` in the workload container, when the file there is different.
-4. Restart the service in the plan of the same hook, when step 3 changed the file.
+#### Scenario: A hook that reconciles 2 times
+- **WHEN** one hook runs the reconciliation 2 times and a provider sent its certificates as unit data
+- **THEN** both reconciliations use the same CA bundle
+- **AND** the service does not restart because of the second reconciliation
 
-The charm SHALL NOT apply the CA bundle in a reconciliation in which one of the conditions 1 to 12 is false.
-
-#### Scenario: A new certificate authority
-- **WHEN** a provider sends a certificate in its application data over `receive-ca-cert` while the service runs
-- **THEN** the charm pushes the new file to the workload container
-- **AND** the charm restarts the service in the same hook
-
-#### Scenario: The certificate authority is removed
-- **WHEN** the operator removes the `receive-ca-cert` relation while the service runs
-- **THEN** the charm deletes its copy and pushes a file without that certificate
-- **AND** the charm restarts the service in the same hook
+### Requirement: The charm applies a changed CA bundle
+The charm SHALL keep a copy of the CA bundle that it last applied, in the file `/tmp/charm/charm-certificates.crt` of the charm container. The charm SHALL compare the CA bundle with the copy, byte for byte, in a reconciliation in which conditions 1 to 12 of `workload-service` are true. When they are equal, the charm does nothing. When they differ, the charm SHALL update the CA bundle (see the next requirement). The charm SHALL NOT apply the CA bundle in another reconciliation.
 
 #### Scenario: A CA bundle with CRLF line ends
 - **WHEN** the charm applied a CA bundle whose lines end with CRLF, and the next hook reads the same bundle
@@ -81,14 +73,30 @@ The charm SHALL NOT apply the CA bundle in a reconciliation in which one of the 
 - **THEN** the charm does not write its copy and pushes nothing
 - **AND** the unit is Waiting with `Waiting for hydra-sso's endpoints`
 
+### Requirement: The steps of an update of the CA bundle
+To update the CA bundle, the charm SHALL do these steps:
+
+1. Write the CA bundle to the copy. When the CA bundle is empty, the charm deletes the copy.
+2. Run `update-ca-certificates --fresh --etccertsdir /tmp --localcertsdir /tmp/charm` in the charm container. The command builds `/tmp/ca-certificates.crt` from the system certificates and the copy.
+3. Push `/tmp/ca-certificates.crt` to `/etc/ssl/certs/ca-certificates.crt` in the workload container, when the file there is different.
+
+#### Scenario: The certificate authority is removed
+- **WHEN** the operator removes the `receive-ca-cert` relation while the service runs
+- **THEN** the charm deletes its copy and pushes a file without that certificate
+- **AND** the charm restarts the service in the same hook
+
+### Requirement: A changed CA bundle restarts the service
+When step 3 of the update changed the file in the workload container, the charm SHALL restart the service in the plan of the same hook.
+
+#### Scenario: A new certificate authority
+- **WHEN** a provider sends a certificate in its application data over `receive-ca-cert` while the service runs
+- **THEN** the charm pushes the new file to the workload container
+- **AND** the charm restarts the service in the same hook
+
 ### Requirement: The charm tries a failed update again
-When the update of the CA bundle fails, the charm SHALL write the error to its log. The charm SHALL also put its copy back as it was before the update. The charm SHALL NOT plan the service in that reconciliation. The next reconciliation then finds the same difference and does all the steps again. The charm sets no status for a failed update.
+When the update of the CA bundle fails, the charm SHALL write the error to its log and put its copy back as it was before the update. The charm SHALL NOT plan the service in that reconciliation. The next reconciliation then finds the same difference and does all the steps again. The charm sets no status for a failed update.
 
-The update fails in each of these cases:
-
-- `update-ca-certificates` exits with an error, or the charm cannot run it.
-- Pebble refuses the push to the workload container.
-- Pebble does not answer in time.
+The update fails when `update-ca-certificates` exits with an error or cannot run, when Pebble refuses the push, or when Pebble does not answer in time.
 
 #### Scenario: The push to the workload fails
 - **WHEN** Pebble refuses the push of the new file
@@ -110,4 +118,3 @@ When the workload container becomes ready, the charm SHALL delete its copy of th
 #### Scenario: A hook of another kind
 - **WHEN** a `config-changed` hook runs and the CA bundle equals the copy of the charm
 - **THEN** the charm pushes nothing
-

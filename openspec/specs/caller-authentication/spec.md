@@ -25,26 +25,34 @@ Non-goals:
 
 ## Requirements
 ### Requirement: The issuer of the tokens of callers
-The charm SHALL tell the service which issuer signs the tokens of the callers of the management API. The charm takes the issuer and the location of its keys from the options `authn_issuer` and `authn_jwks_url`, or from the `oauth` relation:
-
-| `authn_issuer` | `authn_jwks_url` | `AUTHENTICATION_ISSUER` | `AUTHENTICATION_JWKS_URL` |
-|---|---|---|---|
-| not set | not set | the issuer that the main Hydra publishes over `oauth` | the JWKS endpoint that the main Hydra publishes over `oauth` |
-| set | set | the value of `authn_issuer` | the value of `authn_jwks_url` |
-| set | not set | the value of `authn_issuer` | empty. The service then discovers the keys from the issuer |
-| not set | set | not valid (see the next requirement) | not valid |
-
-When `authn_issuer` is set, the charm SHALL NOT give the service the JWKS endpoint of the main Hydra. The options do not change the variables `SERVICE_TOKEN_URL`, `SERVICE_CLIENT_ID` and `SERVICE_CLIENT_SECRET`. Those variables come from the `oauth` relation in every case.
+The charm SHALL tell the service which issuer signs the tokens of the callers of the management API, in `AUTHENTICATION_ISSUER`, and where the keys of that issuer are, in `AUTHENTICATION_JWKS_URL`. The charm takes both values from the options `authn_issuer` and `authn_jwks_url`, or from the `oauth` relation, as the scenarios show. When `authn_issuer` is set, the charm SHALL NOT give the service the JWKS endpoint of the main Hydra.
 
 #### Scenario: The default issuer
-- **WHEN** the operator sets no `authn_` option
-- **THEN** the charm plans the service with the issuer and the JWKS endpoint of the main Hydra
+- **WHEN** the operator sets neither `authn_issuer` nor `authn_jwks_url`
+- **THEN** `AUTHENTICATION_ISSUER` is the issuer that the main Hydra publishes over `oauth`
+- **AND** `AUTHENTICATION_JWKS_URL` is the JWKS endpoint that the main Hydra publishes over `oauth`
+
+#### Scenario: Another issuer and its keys
+- **WHEN** the operator sets `authn_issuer` and `authn_jwks_url`
+- **THEN** `AUTHENTICATION_ISSUER` is the value of `authn_issuer`
+- **AND** `AUTHENTICATION_JWKS_URL` is the value of `authn_jwks_url`
 
 #### Scenario: Another issuer with keys that the service discovers
 - **WHEN** the operator sets `authn_issuer` to `https://sts.example.com` and does not set `authn_jwks_url`
 - **THEN** the charm plans the service with `AUTHENTICATION_ISSUER` set to `https://sts.example.com`
-- **AND** `AUTHENTICATION_JWKS_URL` is empty
-- **AND** `SERVICE_TOKEN_URL` is still the token endpoint of the main Hydra
+- **AND** `AUTHENTICATION_JWKS_URL` is empty, and the service discovers the keys from the issuer
+
+#### Scenario: Keys without an issuer
+- **WHEN** the operator sets `authn_jwks_url` and does not set `authn_issuer`
+- **THEN** the combination is not valid (see the requirement "An invalid combination of the options")
+
+### Requirement: The token of the service comes from the main Hydra
+The options `authn_issuer` and `authn_jwks_url` SHALL NOT change the variables `SERVICE_TOKEN_URL`, `SERVICE_CLIENT_ID` and `SERVICE_CLIENT_SECRET`. Those variables come from the `oauth` relation in every case.
+
+#### Scenario: Another issuer
+- **WHEN** the operator sets `authn_issuer` to `https://sts.example.com`
+- **THEN** `SERVICE_TOKEN_URL` is still the token endpoint of the main Hydra
+- **AND** `SERVICE_CLIENT_ID` and `SERVICE_CLIENT_SECRET` are still those of the client that the main Hydra created
 
 ### Requirement: An invalid combination of the options
 When `authn_jwks_url` is set and `authn_issuer` is not set, the unit SHALL be Blocked with `Invalid configuration: authn_jwks_url is set without authn_issuer`. In that state the charm SHALL NOT plan the service, and SHALL NOT migrate the database in a reconciliation. The charm leaves the layer of the service as it is, and a service that runs continues to run. The leader still publishes its relation data and its routes.
@@ -62,14 +70,16 @@ The charm SHALL give the service the callers that the operator admits, from the 
 | `AUTHENTICATION_ALLOWED_SUBJECTS` | the items of `authn_allowed_subjects`, which is a list with commas. The charm removes the spaces around each item and removes empty items |
 | `AUTHENTICATION_REQUIRED_SCOPE` | the value of `authn_allowed_scope` |
 
-Both options are empty by default. The charm relies on the service for the rule of admission. The service admits a valid token whose subject is in the list, or whose scope contains the required scope. When both variables are empty, the service admits every valid token of the issuer.
+Both options are empty by default.
 
 #### Scenario: A list with spaces and an empty item
 - **WHEN** the operator sets `authn_allowed_subjects` to `a , b,,c`
 - **THEN** the charm plans the service with `AUTHENTICATION_ALLOWED_SUBJECTS` set to `a,b,c`
 
+### Requirement: The service applies the rule of admission
+The charm SHALL leave the rule of admission to the service. The service admits a valid token whose subject is in the list, or whose scope contains the required scope. When both variables are empty, the service admits every valid token of the issuer.
+
 #### Scenario: No restriction
 - **WHEN** the operator sets neither `authn_allowed_subjects` nor `authn_allowed_scope`
 - **THEN** both variables are empty
 - **AND** the service admits every valid token of the issuer
-
