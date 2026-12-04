@@ -15,6 +15,7 @@ Key decisions:
 - **The service never checks another issuer with the keys of the main Hydra**. With `authn_issuer` set, the keys come from `authn_jwks_url`, or the service discovers them from the issuer.
 - **`authn_jwks_url` without `authn_issuer` is not valid**. The charm blocks and leaves the service as it is.
 - **The token of the service itself always comes from the main Hydra**. The options change only which tokens the service accepts.
+- **A restriction of callers still admits the OAuth client of the service**. The management actions call the API with a token of that client (see `management-actions`).
 
 Non-goals:
 
@@ -73,8 +74,16 @@ The charm SHALL give the service the callers that the operator admits, from the 
 Both options are empty by default.
 
 #### Scenario: A list with spaces and an empty item
-- **WHEN** the operator sets `authn_allowed_subjects` to `a , b,,c`
-- **THEN** the charm plans the service with `AUTHENTICATION_ALLOWED_SUBJECTS` set to `a,b,c`
+- **WHEN** the operator sets `authn_allowed_subjects` to `a , b,,c` and the client id of the service is `sso-service-client`
+- **THEN** the charm plans the service with `AUTHENTICATION_ALLOWED_SUBJECTS` set to `a,b,c,sso-service-client`
+
+### Requirement: A restriction of callers admits the client of the service
+The operator restricts the callers when `authn_allowed_subjects` has an item or `authn_allowed_scope` is set. In that state the charm SHALL add the client id of the OAuth client of the service at the end of the list, when the main Hydra created that client. The management actions call the API with a token of that client. When the operator does not restrict the callers, the charm SHALL NOT add the client id. A list that holds only that client admits no other caller.
+
+#### Scenario: A restriction by scope only
+- **WHEN** the operator sets only `authn_allowed_scope`, to `sso`, and the client id of the service is `sso-service-client`
+- **THEN** the charm plans the service with `AUTHENTICATION_ALLOWED_SUBJECTS` set to `sso-service-client`
+- **AND** `AUTHENTICATION_REQUIRED_SCOPE` is `sso`
 
 ### Requirement: The service applies the rule of admission
 The charm SHALL leave the rule of admission to the service. The service admits a valid token whose subject is in the list, or whose scope contains the required scope. When both variables are empty, the service admits every valid token of the issuer.
