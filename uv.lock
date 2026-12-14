@@ -1070,7 +1070,7 @@ wheels = [
 
 [[package]]
 name = "lightkube"
-version = "1.0.2"
+version = "1.0.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx2", version = "2.14.0", source = { registry = "https://pypi.org/simple" }, extra = ["http2", "ws"], marker = "python_full_version < '3.11'" },
@@ -1079,9 +1079,9 @@ dependencies = [
     { name = "msgspec" },
     { name = "pyyaml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b7/3a/0ae47892fcd24a55b7c1158327a942866c75d9b851fc5726bce089c4ae0a/lightkube-1.0.2.tar.gz", hash = "sha256:13c770cfe13890afc32dcabf06490e256bd581b374bdc6f2e7553ed2ff868f0c", size = 38800, upload-time = "2026-10-31T11:26:50.449Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/51/0c/2ab6a2f962ad9b4b80f90707ab6dbe5aa47f7cb43099aa072a3ae92bb553/lightkube-1.0.3.tar.gz", hash = "sha256:2b97545775765d12bc3bf5bfe4f9e976bd04a14a9a30d985a1fe3791e87b6706", size = 38806, upload-time = "2026-12-13T10:13:19.638Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/97/1f/0aaa9bf2540100d2b5d5dcc629562af8c95119f1819bc63218258144f415/lightkube-1.0.2-py3-none-any.whl", hash = "sha256:98ecfafb856ce27284842d2c4af718362c4802fe20dc9997a05dceb3c40195ed", size = 49321, upload-time = "2026-10-31T11:26:52.053Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/24/0d5ecef89f19e4ec8947a2038a850a9a6ab465db10f27a01efcf56c0844e/lightkube-1.0.3-py3-none-any.whl", hash = "sha256:86943f19f849211baac872ffabf1149fa3c81b1671dff1962903124f19a9de42", size = 49327, upload-time = "2026-12-13T10:13:21.328Z" },
 ]
 
 [[package]]
@@ -1611,15 +1611,15 @@ wheels = [
 
 [[package]]
 name = "python-discovery"
-version = "1.9.11"
+version = "1.9.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "filelock", version = "4.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "filelock", version = "4.5.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a8/94/0c9e79ea588ede8f0dd314f0198c8053fbd517cd1c3dcbf88d0ffce863ee/python_discovery-1.9.11.tar.gz", hash = "sha256:08c3b3f48ddd712f537bd7b85998529fadcc258102aaa859f2f9fcc8ee3d479e", size = 154872, upload-time = "2026-12-09T00:03:39.369Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6a/8a/53cb3824e3537c053b38f0c6d7d7b4d3c51ef12dce3302a7827de2592ab2/python_discovery-1.9.12.tar.gz", hash = "sha256:93619c779007782b254b76b3c1015707534eea8fc06e0a4a2ca9140c80671b4e", size = 156644, upload-time = "2026-12-12T15:56:08.162Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6a/4c/f77aa7340efc95219c48ff34a4c9f7f34808220b32e1ad7258b54c2c5e2f/python_discovery-1.9.11-py3-none-any.whl", hash = "sha256:d6807cc4100f1479bf06e0758bccd07e51781da9562cae90ab24252516f0fc66", size = 100854, upload-time = "2026-12-09T00:03:37.999Z" },
+    { url = "https://files.pythonhosted.org/packages/a8/8e/92151d39ce927d3c568748eca74c06b20ead0ff64d96f33f800cc0d69c96/python_discovery-1.9.12-py3-none-any.whl", hash = "sha256:097f976582fd19a46aa223d91a36f8b1778f5739724623d7df18bd4165cecd2b", size = 100961, upload-time = "2026-12-12T15:56:07.026Z" },
 ]
 
 [[package]]
@@ -2295,7 +2295,7 @@ wheels = [
 
 [[package]]
 name = "virtualenv"
-version = "21.17.3"
+version = "21.17.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "distlib" },
@@ -2307,9 +2307,9 @@ dependencies = [
     { name = "python-discovery" },
     { name = "typing-extensions", marker = "python_full_version < '3.11'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/06/f5/05ffefaced71264a7333ec99800399e4846c1a586e349a99ee158985128d/virtualenv-21.17.3.tar.gz", hash = "sha256:a914ca41ce500372d067a82ca456f50f337b69052ea92ce6e6fbf960d7a4f67f", size = 3063567, upload-time = "2026-12-10T18:42:51.549Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5f/29/1a2afd47532a4cd4e86ca275ee25ef88e51450de129e8ab0844a3eff0a3a/virtualenv-21.17.5.tar.gz", hash = "sha256:b72bad7321b6ef64c933d54c6249b6f1b33b5e69739a70426046f01dcc102622", size = 3065617, upload-time = "2026-12-12T16:18:35.404Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/16/83/2823838178d413f0df94897a26da827f539fbb40b139f86c6fcbb17d3d09/virtualenv-21.17.3-py3-none-any.whl", hash = "sha256:f5b1a2beba2fcb0c0c2a2eed7ba25af330f213d67b31eb6ffca64a3151fe7997", size = 3012291, upload-time = "2026-12-10T18:42:49.778Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/93/8543497e133b6d9494412b2c5fae4e79bd5dbe73b29ff09b5c57ff855947/virtualenv-21.17.5-py3-none-any.whl", hash = "sha256:29b636fa839139eaf473a5cbb6ef4459af1ed8bb9b4b0be5dcc337f42a3073a6", size = 3012764, upload-time = "2026-12-12T16:18:33.453Z" },
 ]
 
 [[package]]
