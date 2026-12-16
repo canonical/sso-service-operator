@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/canonical/sso-service-operator/compare/v0.1.0...v0.1.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* update charm dependent libs ([56306c7](https://github.com/canonical/sso-service-operator/commit/56306c70caa2e691b543392bf10e4ae4a24a8932))
+
 ## 0.1.0 (2026-12-07)
 
 
