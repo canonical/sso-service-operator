@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.0](https://github.com/canonical/sso-service-operator/compare/v0.1.1...v0.2.0) (2026-12-18)
+
+
+### Features
+
+* add actions for managing connections, policies and domains ([3e5c30a](https://github.com/canonical/sso-service-operator/commit/3e5c30a495eb2af03fb6c6fd964ea7548908288b))
+* add actions for managing connections, policies and domains ([#6](https://github.com/canonical/sso-service-operator/issues/6)) ([514dee0](https://github.com/canonical/sso-service-operator/commit/514dee091f86605ecc9c4155f861b91d543dff01))
+
+
+### Bug Fixes
+
+* ask for the actions' token through the workload's proxy ([2903d08](https://github.com/canonical/sso-service-operator/commit/2903d082afd2abc80ede78001bf79501c527e577))
+* ignore the environment's proxy and refuse an unusable management token ([12352ac](https://github.com/canonical/sso-service-operator/commit/12352acf1d2bcab5cd741f27fb61e3ba14d69d8e))
+* log why an action has no management token ([ce94282](https://github.com/canonical/sso-service-operator/commit/ce94282d1836e9addaf27cfc68446672e7829eb4))
+
 ## [0.1.1](https://github.com/canonical/sso-service-operator/compare/v0.1.0...v0.1.1) (2026-12-15)
 
 
